@@ -7,14 +7,13 @@ from pycraftcore.web.actuator import Actuator
 from pycraftcore.web.schema import ApiSettings
 
 from bootstrap.application.fastapi.fastapi_api import create_fastapi_api
-from chat.application.use_case.list_chat_models import ListChatModels
+from chat.application.use_case.list_agents import ListAgents
 from chat.application.use_case.stream_reply import StreamReply
 from chat.domain.exception.agent_refused import AgentRefused
 from chat.domain.model.agent_event import AgentEvent
 from chat.domain.model.bearer_token import BearerToken
 from chat.domain.model.chat_turn import ChatTurn
 from chat.domain.model.model_choice import ModelChoice
-from chat.domain.service.model_menu import ModelMenu
 from tests.support.fakes import SUPERVISOR, ScriptedGateway, StaticDirectory
 
 AUTH = {"Authorization": "Bearer abc", "X-OpenWebUI-Chat-Id": "chat-1"}
@@ -41,8 +40,8 @@ def client(gateway) -> TestClient:
     app = create_fastapi_api(
         ApiSettings(title="chat-bridge"),
         lifespan=nothing,
-        list_chat_models=lambda: ListChatModels(directory, ModelMenu((LIGHTNING,))),
-        stream_reply=lambda: StreamReply(directory, gateway, None),
+        list_agents=lambda: ListAgents(directory),
+        stream_reply=lambda: StreamReply(directory, gateway),
         actuator=Actuator("chat-bridge", "1.0.0", "test", "N/A", lambda: True),
         logger=QuietLogger(),  # ty: ignore[invalid-argument-type]
     )
@@ -62,21 +61,20 @@ def ask(stream: bool, **overrides) -> dict:
     } | overrides
 
 
-def test_lists_each_agent_and_the_agent_with_each_shown_model() -> None:
+def test_lists_the_agents_as_models() -> None:
     response = client(ScriptedGateway()).get("/v1/models")
 
-    entry = {"object": "model", "created": 0, "owned_by": "homelab"}
     assert response.json() == {
         "object": "list",
         "data": [
-            entry
-            | {"id": "supervisor", "name": "Supervisor", "description": SUPERVISOR.description},
-            entry
-            | {
-                "id": f"supervisor:{LIGHTNING}",
-                "name": "Supervisor · nemotron-3.5-lightning-30b-a3b",
+            {
+                "id": "supervisor",
+                "object": "model",
+                "created": 0,
+                "owned_by": "homelab",
+                "name": "Supervisor",
                 "description": SUPERVISOR.description,
-            },
+            }
         ],
     }
 
@@ -85,7 +83,7 @@ def test_a_picked_model_reaches_the_agent() -> None:
     gateway = ScriptedGateway(AgentEvent.final("Fine"), AgentEvent.complete())
 
     client(gateway).post(
-        "/v1/chat/completions", json=ask(False, model=f"supervisor:{LIGHTNING}"), headers=AUTH
+        "/v1/chat/completions", json=ask(False, agent_model=LIGHTNING), headers=AUTH
     )
 
     _, model, turn, _ = gateway.calls[0]
@@ -131,7 +129,7 @@ def test_errors_use_the_openai_shape() -> None:
     no_token = api.post("/v1/chat/completions", json=ask(True))
     unknown = api.post("/v1/chat/completions", json=ask(True, model="nobody"), headers=AUTH)
     no_such_model = api.post(
-        "/v1/chat/completions", json=ask(True, model="supervisor:elsewhere"), headers=AUTH
+        "/v1/chat/completions", json=ask(True, agent_model="elsewhere"), headers=AUTH
     )
     empty = api.post(
         "/v1/chat/completions",

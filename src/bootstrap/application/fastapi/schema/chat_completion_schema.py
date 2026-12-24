@@ -32,6 +32,7 @@ class ChatCompletionRequestSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     model: str
+    agent_model: str | None = None
     messages: list[MessageSchema]
     stream: bool = False
 
@@ -39,4 +40,6 @@ class ChatCompletionRequestSchema(BaseModel):
         last = next(
             (message for message in reversed(self.messages) if message.role == USER_ROLE), None
         )
-        return ChatTurn(ModelChoice.of(self.model), last.text() if last else "", conversation_id)
+        return ChatTurn(
+            ModelChoice(self.model, self.agent_model), last.text() if last else "", conversation_id
+        )

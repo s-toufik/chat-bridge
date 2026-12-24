@@ -21,7 +21,7 @@ async def test_streams_the_agent_reply_and_stops_at_complete() -> None:
         AgentEvent.complete(),
         AgentEvent.token("never"),
     )
-    use_case = StreamReply(StaticDirectory(SUPERVISOR), gateway, None)
+    use_case = StreamReply(StaticDirectory(SUPERVISOR), gateway)
 
     parts = [
         part
@@ -41,7 +41,7 @@ async def test_an_unknown_agent_is_refused_before_any_call() -> None:
     gateway = ScriptedGateway()
 
     with pytest.raises(UnknownAgent):
-        await StreamReply(StaticDirectory(SUPERVISOR), gateway, None).handle(
+        await StreamReply(StaticDirectory(SUPERVISOR), gateway).handle(
             ChatTurn(ModelChoice("nobody"), "hello", "c1"), TOKEN
         )
 
@@ -49,19 +49,15 @@ async def test_an_unknown_agent_is_refused_before_any_call() -> None:
 
 
 @pytest.mark.parametrize(
-    ("choice", "preferred", "model"),
-    [
-        (ModelChoice("supervisor", LIGHTNING), None, LIGHTNING),
-        (ModelChoice("supervisor"), LIGHTNING, LIGHTNING),
-        (ModelChoice("supervisor"), "not-offered", "qwen3-8b"),
-    ],
+    ("choice", "model"),
+    [(ModelChoice("supervisor", LIGHTNING), LIGHTNING), (ModelChoice("supervisor"), "qwen3-8b")],
 )
-async def test_asks_the_agent_for_the_chosen_then_the_preferred_model(
-    choice: ModelChoice, preferred: str | None, model: str
+async def test_asks_the_agent_for_the_chosen_model_or_its_default(
+    choice: ModelChoice, model: str
 ) -> None:
     gateway = ScriptedGateway(AgentEvent.complete())
 
-    await StreamReply(StaticDirectory(SUPERVISOR), gateway, preferred).handle(
+    await StreamReply(StaticDirectory(SUPERVISOR), gateway).handle(
         ChatTurn(choice, "hello", "c1"), TOKEN
     )
 
@@ -72,7 +68,7 @@ async def test_a_model_the_agent_lacks_is_refused_before_any_call() -> None:
     gateway = ScriptedGateway()
 
     with pytest.raises(UnknownModel):
-        await StreamReply(StaticDirectory(SUPERVISOR), gateway, None).handle(
+        await StreamReply(StaticDirectory(SUPERVISOR), gateway).handle(
             ChatTurn(ModelChoice("supervisor", "elsewhere"), "hello", "c1"), TOKEN
         )
 

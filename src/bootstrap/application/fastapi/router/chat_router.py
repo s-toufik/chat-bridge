@@ -13,7 +13,7 @@ from bootstrap.application.fastapi.schema.chat_completion_schema import (
 )
 from bootstrap.application.fastapi.schema.model_list_schema import ModelListSchema
 from bootstrap.constant import CHAT_ID_HEADER, COMPLETIONS_PATH, HEARTBEAT_SECONDS, MODELS_PATH
-from chat.application.port.inbound.list_chat_models_port import ListChatModelsPort
+from chat.application.port.inbound.list_agents_port import ListAgentsPort
 from chat.application.port.inbound.stream_reply_port import StreamReplyPort
 from chat.domain.model.bearer_token import BearerToken
 
@@ -21,14 +21,14 @@ CHAT_TAG: str = "Chat"
 
 
 def chat_router(
-    list_chat_models: Callable[[], ListChatModelsPort],
+    list_agents: Callable[[], ListAgentsPort],
     stream_reply: Callable[[], StreamReplyPort],
 ) -> APIRouter:
     router = APIRouter(tags=[CHAT_TAG])
 
     @router.get(MODELS_PATH)
     async def models() -> ModelListSchema:
-        return ModelListSchema.from_domain(await list_chat_models().handle())
+        return ModelListSchema.from_domain(await list_agents().handle())
 
     @router.post(COMPLETIONS_PATH, response_model=None)
     async def completions(
