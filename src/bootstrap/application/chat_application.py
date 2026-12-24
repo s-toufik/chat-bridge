@@ -44,7 +44,7 @@ def create_chat_application(settings: ProcessSettings | None = None) -> ASGIApp:
     return create_fastapi_api(
         api,
         lifespan=lambda: _lifespan(container),
-        list_agents=lambda: container.list_agents,
+        list_chat_models=lambda: container.list_chat_models,
         stream_reply=lambda: container.stream_reply,
         actuator=container.actuator,
         logger=container.logging,

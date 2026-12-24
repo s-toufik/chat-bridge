@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from chat.domain.model.agent import Agent
+from chat.domain.model.chat_model import ChatModel
 
 OWNER: str = "homelab"
 
@@ -21,10 +21,10 @@ class ModelListSchema(BaseModel):
     data: list[ModelSchema]
 
     @classmethod
-    def from_domain(cls, agents: tuple[Agent, ...]) -> ModelListSchema:
+    def from_domain(cls, models: tuple[ChatModel, ...]) -> ModelListSchema:
         return cls(
             data=[
-                ModelSchema(id=agent.name, name=agent.title, description=agent.description)
-                for agent in agents
+                ModelSchema(id=model.id, name=model.title, description=model.description)
+                for model in models
             ]
         )

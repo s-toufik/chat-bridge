@@ -11,6 +11,8 @@ class ServerParameters:
     card_ttl_seconds: float
     connect_timeout: float
     read_timeout: float
+    chat_models: tuple[str, ...] = ()
+    default_model: str | None = None
 
     def __post_init__(self) -> None:
         if self.card_ttl_seconds < 0 or self.connect_timeout <= 0 or self.read_timeout <= 0:
@@ -24,4 +26,10 @@ class ServerParameters:
             card_ttl_seconds=float(parameters["card_ttl_seconds"]),
             connect_timeout=float(parameters["connect_timeout"]),
             read_timeout=float(parameters["read_timeout"]),
+            chat_models=_names(parameters.get("chat_models")),
+            default_model=str(parameters.get("default_model") or "").strip() or None,
         )
+
+
+def _names(value: object) -> tuple[str, ...]:
+    return tuple(name.strip() for name in str(value or "").split(",") if name.strip())

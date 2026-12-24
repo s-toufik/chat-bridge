@@ -7,15 +7,18 @@ from pycraftcore.web.actuator import Actuator
 from pycraftcore.web.schema import ApiSettings
 
 from bootstrap.application.fastapi.fastapi_api import create_fastapi_api
-from chat.application.use_case.list_agents import ListAgents
+from chat.application.use_case.list_chat_models import ListChatModels
 from chat.application.use_case.stream_reply import StreamReply
 from chat.domain.exception.agent_refused import AgentRefused
 from chat.domain.model.agent_event import AgentEvent
 from chat.domain.model.bearer_token import BearerToken
 from chat.domain.model.chat_turn import ChatTurn
+from chat.domain.model.model_choice import ModelChoice
+from chat.domain.service.model_menu import ModelMenu
 from tests.support.fakes import SUPERVISOR, ScriptedGateway, StaticDirectory
 
 AUTH = {"Authorization": "Bearer abc", "X-OpenWebUI-Chat-Id": "chat-1"}
+LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 
 class QuietLogger:
@@ -29,7 +32,7 @@ async def nothing() -> AsyncIterator[None]:
 
 
 class RefusingGateway:
-    async def open(self, _agent, _turn: ChatTurn, _token: BearerToken):
+    async def open(self, _agent, _model: str, _turn: ChatTurn, _token: BearerToken):
         raise AgentRefused(403, "no role agent:supervisor")
 
 
@@ -38,8 +41,8 @@ def client(gateway) -> TestClient:
     app = create_fastapi_api(
         ApiSettings(title="chat-bridge"),
         lifespan=nothing,
-        list_agents=lambda: ListAgents(directory),
-        stream_reply=lambda: StreamReply(directory, gateway),
+        list_chat_models=lambda: ListChatModels(directory, ModelMenu((LIGHTNING,))),
+        stream_reply=lambda: StreamReply(directory, gateway, None),
         actuator=Actuator("chat-bridge", "1.0.0", "test", "N/A", lambda: True),
         logger=QuietLogger(),  # ty: ignore[invalid-argument-type]
     )
@@ -59,22 +62,34 @@ def ask(stream: bool, **overrides) -> dict:
     } | overrides
 
 
-def test_lists_the_agents_as_models() -> None:
+def test_lists_each_agent_and_the_agent_with_each_shown_model() -> None:
     response = client(ScriptedGateway()).get("/v1/models")
 
+    entry = {"object": "model", "created": 0, "owned_by": "homelab"}
     assert response.json() == {
         "object": "list",
         "data": [
-            {
-                "id": "supervisor",
-                "object": "model",
-                "created": 0,
-                "owned_by": "homelab",
-                "name": "Supervisor",
+            entry
+            | {"id": "supervisor", "name": "Supervisor", "description": SUPERVISOR.description},
+            entry
+            | {
+                "id": f"supervisor:{LIGHTNING}",
+                "name": "Supervisor · nemotron-3.5-lightning-30b-a3b",
                 "description": SUPERVISOR.description,
-            }
+            },
         ],
     }
+
+
+def test_a_picked_model_reaches_the_agent() -> None:
+    gateway = ScriptedGateway(AgentEvent.final("Fine"), AgentEvent.complete())
+
+    client(gateway).post(
+        "/v1/chat/completions", json=ask(False, model=f"supervisor:{LIGHTNING}"), headers=AUTH
+    )
+
+    _, model, turn, _ = gateway.calls[0]
+    assert (model, turn.choice) == (LIGHTNING, ModelChoice("supervisor", LIGHTNING))
 
 
 def test_streams_thinking_then_the_answer_in_openai_chunks() -> None:
@@ -94,8 +109,9 @@ def test_streams_thinking_then_the_answer_in_openai_chunks() -> None:
     ]
     assert json.loads(lines[-2][6:])["choices"][0]["finish_reason"] == "stop"
     assert lines[-1] == "data: [DONE]"
-    _, turn, token = gateway.calls[0]
-    assert turn == ChatTurn("supervisor", "how are the pods?", "chat-1")
+    _, model, turn, token = gateway.calls[0]
+    assert model == SUPERVISOR.default_model
+    assert turn == ChatTurn(ModelChoice("supervisor"), "how are the pods?", "chat-1")
     assert token.authorization == "Bearer abc"
 
 
@@ -114,6 +130,9 @@ def test_errors_use_the_openai_shape() -> None:
 
     no_token = api.post("/v1/chat/completions", json=ask(True))
     unknown = api.post("/v1/chat/completions", json=ask(True, model="nobody"), headers=AUTH)
+    no_such_model = api.post(
+        "/v1/chat/completions", json=ask(True, model="supervisor:elsewhere"), headers=AUTH
+    )
     empty = api.post(
         "/v1/chat/completions",
         json=ask(True, messages=[{"role": "system", "content": "x"}]),
@@ -123,6 +142,10 @@ def test_errors_use_the_openai_shape() -> None:
 
     assert (no_token.status_code, no_token.json()["error"]["type"]) == (401, "authentication_error")
     assert (unknown.status_code, unknown.json()["error"]["type"]) == (404, "model_not_found")
+    assert (no_such_model.status_code, no_such_model.json()["error"]["type"]) == (
+        404,
+        "model_not_found",
+    )
     assert empty.status_code == 400
     assert refused.status_code == 403
     assert refused.json()["error"]["message"] == "no role agent:supervisor"

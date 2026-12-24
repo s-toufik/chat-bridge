@@ -10,7 +10,7 @@ from chat.domain.model.agent import Agent
 URLS = AgentUrls.of("http://agent-{name}/api/agents/{name}", "supervisor,travel")
 
 
-def card(model: str) -> dict:
+def card(model: str, *others: str) -> dict:
     return {
         "name": "ignored",
         "description": "does things",
@@ -19,7 +19,7 @@ def card(model: str) -> dict:
                 {"uri": "https://example.com/other/v1", "params": {}},
                 {
                     "uri": "https://github.com/you/agent-runtime/a2a/turn-options/v1",
-                    "params": {"defaultModel": model, "models": [model]},
+                    "params": {"defaultModel": model, "models": [model, *others]},
                 },
             ]
         },
@@ -48,7 +48,7 @@ async def test_lists_the_agents_that_answer_and_logs_the_others() -> None:
 
     agents, logger = directory(handler)
 
-    assert await agents.agents() == (Agent("supervisor", "does things", "qwen3-8b"),)
+    assert await agents.agents() == (Agent("supervisor", "does things", "qwen3-8b", ("qwen3-8b",)),)
     assert len(logger.warnings) == 1
 
 
