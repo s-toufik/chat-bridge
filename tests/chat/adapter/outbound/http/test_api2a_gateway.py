@@ -14,8 +14,8 @@ from chat.domain.model.model_choice import ModelChoice
 from tests.support.fakes import SUPERVISOR
 
 URLS = AgentUrls.of("http://agent-{name}/api/agents/{name}", "supervisor")
-TURN = ChatTurn(ModelChoice("supervisor"), "how are the pods?", "chat-1")
 MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+TURN = ChatTurn(ModelChoice("supervisor", MODEL), "how are the pods?", "chat-1")
 TOKEN = BearerToken("abc")
 
 
@@ -46,7 +46,7 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
         seen.append(request)
         return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
 
-    events = [event async for event in await gateway(handler).open(SUPERVISOR, MODEL, TURN, TOKEN)]
+    events = [event async for event in await gateway(handler).open(SUPERVISOR, TURN, TOKEN)]
 
     assert [event.kind for event in events] == [
         AgentEventKind.STATUS,
@@ -72,7 +72,7 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
 async def test_a_refusal_keeps_its_status(status: int) -> None:
     with pytest.raises(AgentRefused) as refused:
         await gateway(lambda _r: httpx.Response(status, json={"detail": "no role"})).open(
-            SUPERVISOR, MODEL, TURN, TOKEN
+            SUPERVISOR, TURN, TOKEN
         )
 
     assert refused.value.status == status
@@ -81,12 +81,25 @@ async def test_a_refusal_keeps_its_status(status: int) -> None:
 
 async def test_an_agent_at_capacity_or_down_is_unavailable() -> None:
     with pytest.raises(AgentUnavailable):
-        await gateway(lambda _r: httpx.Response(503, text="busy")).open(
-            SUPERVISOR, MODEL, TURN, TOKEN
-        )
+        await gateway(lambda _r: httpx.Response(503, text="busy")).open(SUPERVISOR, TURN, TOKEN)
 
     def broken(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
     with pytest.raises(AgentUnavailable):
-        await gateway(broken).open(SUPERVISOR, MODEL, TURN, TOKEN)
+        await gateway(broken).open(SUPERVISOR, TURN, TOKEN)
+
+
+async def test_a_turn_without_a_chosen_model_lets_the_agent_use_its_default() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200, text=frame("complete", ""), headers={"content-type": "text/event-stream"}
+        )
+
+    turn = ChatTurn(ModelChoice("supervisor"), "hi", "chat-2")
+    [_ async for _ in await gateway(handler).open(SUPERVISOR, turn, TOKEN)]
+
+    assert "model_name" not in json.loads(seen[0].content)
