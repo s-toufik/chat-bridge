@@ -2,7 +2,6 @@ import pytest
 
 from chat.application.use_case.stream_reply import StreamReply
 from chat.domain.exception.unknown_agent import UnknownAgent
-from chat.domain.exception.unknown_model import UnknownModel
 from chat.domain.model.agent_event import AgentEvent
 from chat.domain.model.bearer_token import BearerToken
 from chat.domain.model.chat_turn import ChatTurn
@@ -33,7 +32,7 @@ async def test_streams_the_agent_reply_and_stops_at_complete() -> None:
     assert parts == [ReplyPart.thinking("Thinking\n"), ReplyPart.said("Hi")]
     assert gateway.closed
     assert gateway.calls == [
-        (SUPERVISOR, "qwen3-8b", ChatTurn(ModelChoice("supervisor"), "hello", "c1"), TOKEN)
+        (SUPERVISOR, ChatTurn(ModelChoice("supervisor"), "hello", "c1"), TOKEN)
     ]
 
 
@@ -48,28 +47,12 @@ async def test_an_unknown_agent_is_refused_before_any_call() -> None:
     assert gateway.calls == []
 
 
-@pytest.mark.parametrize(
-    ("choice", "model"),
-    [(ModelChoice("supervisor", LIGHTNING), LIGHTNING), (ModelChoice("supervisor"), "qwen3-8b")],
-)
-async def test_asks_the_agent_for_the_chosen_model_or_its_default(
-    choice: ModelChoice, model: str
-) -> None:
+@pytest.mark.parametrize("model", [LIGHTNING, "groq/gpt-oss-120b", None])
+async def test_the_chosen_model_reaches_the_agent_unchecked(model: str | None) -> None:
     gateway = ScriptedGateway(AgentEvent.complete())
 
     await StreamReply(StaticDirectory(SUPERVISOR), gateway).handle(
-        ChatTurn(choice, "hello", "c1"), TOKEN
+        ChatTurn(ModelChoice("supervisor", model), "hello", "c1"), TOKEN
     )
 
-    assert gateway.calls[0][1] == model
-
-
-async def test_a_model_the_agent_lacks_is_refused_before_any_call() -> None:
-    gateway = ScriptedGateway()
-
-    with pytest.raises(UnknownModel):
-        await StreamReply(StaticDirectory(SUPERVISOR), gateway).handle(
-            ChatTurn(ModelChoice("supervisor", "elsewhere"), "hello", "c1"), TOKEN
-        )
-
-    assert gateway.calls == []
+    assert gateway.calls[0][1].choice.model == model

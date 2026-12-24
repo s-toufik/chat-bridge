@@ -25,17 +25,12 @@ class Api2aGateway:
         self._urls = urls
 
     async def open(
-        self, agent: Agent, model: str, turn: ChatTurn, token: BearerToken
+        self, agent: Agent, turn: ChatTurn, token: BearerToken
     ) -> AsyncGenerator[AgentEvent]:
         request = self._http.build_request(
             "POST",
             self._urls.api2a(agent.name),
-            json={
-                "message": turn.message,
-                "model_name": model,
-                "request_id": turn.conversation_id,
-                "auto_approve": False,
-            },
+            json=_payload(turn),
             headers={"Authorization": token.authorization, "Accept": "text/event-stream"},
         )
         try:
@@ -50,6 +45,17 @@ class Api2aGateway:
                 f"Agent '{agent.name}' answered {response.status_code}: {detail}"
             )
         return _events(response)
+
+
+def _payload(turn: ChatTurn) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "message": turn.message,
+        "request_id": turn.conversation_id,
+        "auto_approve": False,
+    }
+    if turn.choice.model is not None:
+        payload["model_name"] = turn.choice.model
+    return payload
 
 
 async def _events(response: httpx.Response) -> AsyncGenerator[AgentEvent]:

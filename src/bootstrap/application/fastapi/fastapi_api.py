@@ -19,7 +19,6 @@ from chat.domain.exception.agent_unavailable import AgentUnavailable
 from chat.domain.exception.invalid_turn import InvalidTurn
 from chat.domain.exception.missing_credentials import MissingCredentials
 from chat.domain.exception.unknown_agent import UnknownAgent
-from chat.domain.exception.unknown_model import UnknownModel
 
 
 def create_fastapi_api(
@@ -39,7 +38,6 @@ def create_fastapi_api(
             InvalidTurn: openai_error(400, "invalid_request_error"),
             MissingCredentials: openai_error(401, "authentication_error"),
             UnknownAgent: openai_error(404, "model_not_found"),
-            UnknownModel: openai_error(404, "model_not_found"),
             AgentRefused: refused,
             AgentUnavailable: openai_error(502, "agent_unavailable"),
             RequestValidationError: invalid_request,

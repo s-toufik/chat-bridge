@@ -1,2 +1,0 @@
-class UnknownModel(Exception):
-    pass

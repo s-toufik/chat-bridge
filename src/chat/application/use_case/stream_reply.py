@@ -18,8 +18,7 @@ class StreamReply:
 
     async def handle(self, turn: ChatTurn, token: BearerToken) -> AsyncGenerator[ReplyPart]:
         agent: Agent = await self._directory.agent(turn.choice.agent)
-        model = agent.model_for(turn.choice.model)
-        events: AsyncGenerator[AgentEvent] = await self._gateway.open(agent, model, turn, token)
+        events: AsyncGenerator[AgentEvent] = await self._gateway.open(agent, turn, token)
         return _parts(events)
 
 

@@ -31,7 +31,7 @@ async def nothing() -> AsyncIterator[None]:
 
 
 class RefusingGateway:
-    async def open(self, _agent, _model: str, _turn: ChatTurn, _token: BearerToken):
+    async def open(self, _agent, _turn: ChatTurn, _token: BearerToken):
         raise AgentRefused(403, "no role agent:supervisor")
 
 
@@ -86,8 +86,8 @@ def test_a_picked_model_reaches_the_agent() -> None:
         "/v1/chat/completions", json=ask(False, agent_model=LIGHTNING), headers=AUTH
     )
 
-    _, model, turn, _ = gateway.calls[0]
-    assert (model, turn.choice) == (LIGHTNING, ModelChoice("supervisor", LIGHTNING))
+    _, turn, _ = gateway.calls[0]
+    assert turn.choice == ModelChoice("supervisor", LIGHTNING)
 
 
 def test_streams_thinking_then_the_answer_in_openai_chunks() -> None:
@@ -107,8 +107,7 @@ def test_streams_thinking_then_the_answer_in_openai_chunks() -> None:
     ]
     assert json.loads(lines[-2][6:])["choices"][0]["finish_reason"] == "stop"
     assert lines[-1] == "data: [DONE]"
-    _, model, turn, token = gateway.calls[0]
-    assert model == SUPERVISOR.default_model
+    _, turn, token = gateway.calls[0]
     assert turn == ChatTurn(ModelChoice("supervisor"), "how are the pods?", "chat-1")
     assert token.authorization == "Bearer abc"
 
@@ -128,9 +127,6 @@ def test_errors_use_the_openai_shape() -> None:
 
     no_token = api.post("/v1/chat/completions", json=ask(True))
     unknown = api.post("/v1/chat/completions", json=ask(True, model="nobody"), headers=AUTH)
-    no_such_model = api.post(
-        "/v1/chat/completions", json=ask(True, agent_model="elsewhere"), headers=AUTH
-    )
     empty = api.post(
         "/v1/chat/completions",
         json=ask(True, messages=[{"role": "system", "content": "x"}]),
@@ -140,10 +136,6 @@ def test_errors_use_the_openai_shape() -> None:
 
     assert (no_token.status_code, no_token.json()["error"]["type"]) == (401, "authentication_error")
     assert (unknown.status_code, unknown.json()["error"]["type"]) == (404, "model_not_found")
-    assert (no_such_model.status_code, no_such_model.json()["error"]["type"]) == (
-        404,
-        "model_not_found",
-    )
     assert empty.status_code == 400
     assert refused.status_code == 403
     assert refused.json()["error"]["message"] == "no role agent:supervisor"
