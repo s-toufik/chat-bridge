@@ -6,12 +6,7 @@ from chat.domain.model.agent_event import AgentEvent
 from chat.domain.model.bearer_token import BearerToken
 from chat.domain.model.chat_turn import ChatTurn
 
-SUPERVISOR = Agent(
-    "supervisor",
-    "Answers and hands work to the specialists",
-    "qwen3-8b",
-    ("qwen3-8b", "nvidia/nemotron-3.5-lightning-30b-a3b"),
-)
+SUPERVISOR = Agent("supervisor", "Answers and hands work to the specialists")
 
 
 class StaticDirectory:
@@ -30,13 +25,13 @@ class StaticDirectory:
 class ScriptedGateway:
     def __init__(self, *events: AgentEvent) -> None:
         self._events = events
-        self.calls: list[tuple[Agent, str, ChatTurn, BearerToken]] = []
+        self.calls: list[tuple[Agent, ChatTurn, BearerToken]] = []
         self.closed = False
 
     async def open(
-        self, agent: Agent, model: str, turn: ChatTurn, token: BearerToken
+        self, agent: Agent, turn: ChatTurn, token: BearerToken
     ) -> AsyncGenerator[AgentEvent]:
-        self.calls.append((agent, model, turn, token))
+        self.calls.append((agent, turn, token))
         return self._stream()
 
     async def _stream(self) -> AsyncGenerator[AgentEvent]:
