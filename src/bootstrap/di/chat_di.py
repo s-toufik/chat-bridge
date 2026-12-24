@@ -6,6 +6,7 @@ from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from bootstrap.di.base_di import BaseDI
 from chat.adapter.outbound.http.agent_card_directory import AgentCardDirectory
 from chat.adapter.outbound.http.api2a_gateway import Api2aGateway
+from chat.domain.service.model_menu import ModelMenu
 
 __all__ = ["ChatDI"]
 
@@ -28,6 +29,10 @@ class ChatDI(BaseDI):
             self._server_parameters.card_ttl_seconds,
             self._logging,
         )
+
+    @cached_property
+    def _model_menu(self) -> ModelMenu:
+        return ModelMenu(self._server_parameters.chat_models)
 
     @cached_property
     def _agent_gateway(self) -> Api2aGateway:

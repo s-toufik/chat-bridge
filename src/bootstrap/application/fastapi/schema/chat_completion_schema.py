@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from chat.domain.model.chat_turn import ChatTurn
+from chat.domain.model.model_choice import ModelChoice
 
 USER_ROLE: str = "user"
 TEXT_PART: str = "text"
@@ -38,4 +39,4 @@ class ChatCompletionRequestSchema(BaseModel):
         last = next(
             (message for message in reversed(self.messages) if message.role == USER_ROLE), None
         )
-        return ChatTurn(self.model, last.text() if last else "", conversation_id)
+        return ChatTurn(ModelChoice.of(self.model), last.text() if last else "", conversation_id)

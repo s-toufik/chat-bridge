@@ -10,5 +10,5 @@ from chat.domain.model.chat_turn import ChatTurn
 @runtime_checkable
 class AgentGateway(Protocol):
     async def open(
-        self, agent: Agent, turn: ChatTurn, token: BearerToken
+        self, agent: Agent, model: str, turn: ChatTurn, token: BearerToken
     ) -> AsyncGenerator[AgentEvent]: ...
