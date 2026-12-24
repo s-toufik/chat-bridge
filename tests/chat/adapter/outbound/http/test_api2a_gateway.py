@@ -10,10 +10,12 @@ from chat.domain.exception.agent_unavailable import AgentUnavailable
 from chat.domain.model.agent_event import AgentEvent, AgentEventKind
 from chat.domain.model.bearer_token import BearerToken
 from chat.domain.model.chat_turn import ChatTurn
+from chat.domain.model.model_choice import ModelChoice
 from tests.support.fakes import SUPERVISOR
 
 URLS = AgentUrls.of("http://agent-{name}/api/agents/{name}", "supervisor")
-TURN = ChatTurn("supervisor", "how are the pods?", "chat-1")
+TURN = ChatTurn(ModelChoice("supervisor"), "how are the pods?", "chat-1")
+MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 TOKEN = BearerToken("abc")
 
 
@@ -44,7 +46,7 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
         seen.append(request)
         return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
 
-    events = [event async for event in await gateway(handler).open(SUPERVISOR, TURN, TOKEN)]
+    events = [event async for event in await gateway(handler).open(SUPERVISOR, MODEL, TURN, TOKEN)]
 
     assert [event.kind for event in events] == [
         AgentEventKind.STATUS,
@@ -60,7 +62,7 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
     assert request.headers["authorization"] == "Bearer abc"
     assert json.loads(request.content) == {
         "message": "how are the pods?",
-        "model_name": "qwen3-8b",
+        "model_name": MODEL,
         "request_id": "chat-1",
         "auto_approve": False,
     }
@@ -70,7 +72,7 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
 async def test_a_refusal_keeps_its_status(status: int) -> None:
     with pytest.raises(AgentRefused) as refused:
         await gateway(lambda _r: httpx.Response(status, json={"detail": "no role"})).open(
-            SUPERVISOR, TURN, TOKEN
+            SUPERVISOR, MODEL, TURN, TOKEN
         )
 
     assert refused.value.status == status
@@ -79,10 +81,12 @@ async def test_a_refusal_keeps_its_status(status: int) -> None:
 
 async def test_an_agent_at_capacity_or_down_is_unavailable() -> None:
     with pytest.raises(AgentUnavailable):
-        await gateway(lambda _r: httpx.Response(503, text="busy")).open(SUPERVISOR, TURN, TOKEN)
+        await gateway(lambda _r: httpx.Response(503, text="busy")).open(
+            SUPERVISOR, MODEL, TURN, TOKEN
+        )
 
     def broken(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
     with pytest.raises(AgentUnavailable):
-        await gateway(broken).open(SUPERVISOR, TURN, TOKEN)
+        await gateway(broken).open(SUPERVISOR, MODEL, TURN, TOKEN)

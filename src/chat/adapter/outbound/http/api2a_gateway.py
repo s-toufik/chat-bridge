@@ -25,14 +25,14 @@ class Api2aGateway:
         self._urls = urls
 
     async def open(
-        self, agent: Agent, turn: ChatTurn, token: BearerToken
+        self, agent: Agent, model: str, turn: ChatTurn, token: BearerToken
     ) -> AsyncGenerator[AgentEvent]:
         request = self._http.build_request(
             "POST",
             self._urls.api2a(agent.name),
             json={
                 "message": turn.message,
-                "model_name": agent.default_model,
+                "model_name": model,
                 "request_id": turn.conversation_id,
                 "auto_approve": False,
             },
