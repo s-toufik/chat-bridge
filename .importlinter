@@ -1,0 +1,68 @@
+[importlinter]
+root_packages =
+    chat
+    bootstrap
+    pycraftcore
+include_external_packages = True
+
+[importlinter:contract:the-plugin-is-a-hexagon]
+name = The plugin is a hexagon: adapter, then application, then domain
+type = layers
+containers =
+    chat
+layers =
+    adapter
+    application
+    domain
+
+[importlinter:contract:the-plugin-never-imports-the-composition-root]
+name = The plugin never imports the composition root
+type = forbidden
+source_modules =
+    chat
+forbidden_modules =
+    bootstrap
+
+[importlinter:contract:web-frameworks-live-only-in-the-composition-root]
+name = Web frameworks live only in the composition root's application
+type = forbidden
+source_modules =
+    chat
+    bootstrap
+forbidden_modules =
+    fastapi
+    starlette
+ignored_imports =
+    bootstrap.application -> fastapi
+    bootstrap.application -> starlette
+    bootstrap.application.** -> fastapi
+    bootstrap.application.** -> starlette
+unmatched_ignored_imports_alerting = none
+allow_indirect_imports = True
+
+[importlinter:contract:the-domain-imports-no-framework]
+name = The domain imports no framework and no pycraftcore
+type = forbidden
+source_modules =
+    chat.domain
+forbidden_modules =
+    fastapi
+    starlette
+    pydantic
+    httpx
+    httpx_sse
+    pycraftcore
+allow_indirect_imports = True
+
+[importlinter:contract:the-application-imports-no-transport]
+name = The application imports no transport framework
+type = forbidden
+source_modules =
+    chat.application
+forbidden_modules =
+    fastapi
+    starlette
+    granian
+    httpx
+    httpx_sse
+allow_indirect_imports = True

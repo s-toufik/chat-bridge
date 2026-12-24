@@ -1,0 +1,2 @@
+class UnknownAgent(Exception):
+    pass

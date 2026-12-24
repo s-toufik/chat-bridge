@@ -1,0 +1,14 @@
+server:
+  chat-bridge:
+    name: chat-bridge
+    type: asgi
+    base_path: ${oc.env:WEB_BASE_PATH,""}
+    root_path: ${oc.env:APP_ROOT_PATH,""}
+    docs: ${oc.env:WEB_DOCS,false}
+    cors_origins: []
+    parameters:
+      agent_url: ${oc.env:AGENT_URL}
+      agents: ${oc.env:AGENTS}
+      card_ttl_seconds: ${oc.env:CARD_TTL_SECONDS,300}
+      connect_timeout: ${oc.env:CONNECT_TIMEOUT,5}
+      read_timeout: ${oc.env:READ_TIMEOUT,120}

@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chat-bridge"
+version = "1.0.0"
+authors = [
+    { name = "Toufik Saouchi" },
+]
+description = "An OpenAI-compatible chat API in front of the homelab's agents, for Open WebUI"
+readme = "Readme.md"
+requires-python = ">=3.14"
+keywords = ["openai", "chat", "agents", "open-webui", "fastapi", "sse", "asyncio"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+    "Private :: Do Not Upload",
+]
+license = "MIT"
+dependencies = [
+    "granian",
+    "uvloop",
+    "fastapi",
+    "pycraftcore[application_configuration,logger,telemetry,web_fastapi]>=9.1.1",
+    "pydantic>=2",
+    "python-dotenv",
+    "httpx",
+    "httpx-sse",
+    "opentelemetry-instrumentation-fastapi>=0.66b2",
+    "opentelemetry-instrumentation-httpx>=0.66b2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.6.0",
+    "ruff",
+    "ty",
+    "pre-commit",
+    "import-linter>=2.17",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "I"]
+ignore = [
+    "E501",
+    "BLE001",
+]
+
+[tool.ty.src]
+include = ["src"]
+exclude = [".venv", "tests"]
+
+[project.urls]
+Homepage = "https://github.com/s-toufik/chat-bridge"
+Repository = "https://github.com/s-toufik/chat-bridge"
+Issues = "https://github.com/s-toufik/chat-bridge/issues"

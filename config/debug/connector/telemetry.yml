@@ -1,0 +1,7 @@
+connector:
+  telemetry:
+    name: OpenTelemetry
+    type: telemetry
+    endpoint: ${oc.env:OTEL_EXPORTER_OTLP_ENDPOINT,null}
+    auth:
+      type: none

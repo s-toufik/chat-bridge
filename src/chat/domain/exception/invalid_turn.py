@@ -1,0 +1,2 @@
+class InvalidTurn(Exception):
+    pass

@@ -1,0 +1,2 @@
+class AgentUnavailable(Exception):
+    pass
