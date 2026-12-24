@@ -21,11 +21,9 @@ class Agent:
     def accepts(self, model: str) -> bool:
         return model in self.accepted_models
 
-    def model_for(self, requested: str | None, preferred: str | None) -> str:
-        if requested is not None:
-            if not self.accepts(requested):
-                raise UnknownModel(f"Agent '{self.name}' has no model '{requested}'")
-            return requested
-        if preferred is not None and self.accepts(preferred):
-            return preferred
-        return self.default_model
+    def model_for(self, requested: str | None) -> str:
+        if requested is None:
+            return self.default_model
+        if not self.accepts(requested):
+            raise UnknownModel(f"Agent '{self.name}' has no model '{requested}'")
+        return requested
