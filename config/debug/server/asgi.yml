@@ -12,5 +12,3 @@ server:
       card_ttl_seconds: ${oc.env:CARD_TTL_SECONDS,300}
       connect_timeout: ${oc.env:CONNECT_TIMEOUT,5}
       read_timeout: ${oc.env:READ_TIMEOUT,120}
-      chat_models: ${oc.env:CHAT_MODELS,""}
-      default_model: ${oc.env:CHAT_DEFAULT_MODEL,""}

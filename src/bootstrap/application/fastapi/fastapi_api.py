@@ -12,7 +12,7 @@ from pycraftcore.web_fastapi import actuator_router, create_app
 
 from bootstrap.application.fastapi.openai_error import invalid_request, openai_error, refused
 from bootstrap.application.fastapi.router.chat_router import chat_router
-from chat.application.port.inbound.list_chat_models_port import ListChatModelsPort
+from chat.application.port.inbound.list_agents_port import ListAgentsPort
 from chat.application.port.inbound.stream_reply_port import StreamReplyPort
 from chat.domain.exception.agent_refused import AgentRefused
 from chat.domain.exception.agent_unavailable import AgentUnavailable
@@ -26,14 +26,14 @@ def create_fastapi_api(
     api: ApiSettings,
     *,
     lifespan: Callable[[], AbstractAsyncContextManager[None]],
-    list_chat_models: Callable[[], ListChatModelsPort],
+    list_agents: Callable[[], ListAgentsPort],
     stream_reply: Callable[[], StreamReplyPort],
     actuator: Actuator,
     logger: Logger,
 ) -> FastAPI:
     app: FastAPI = create_app(
         api,
-        routes=[chat_router(list_chat_models, stream_reply), actuator_router(actuator)],
+        routes=[chat_router(list_agents, stream_reply), actuator_router(actuator)],
         lifespan=lambda: _logging_routes(lifespan, app, logger),
         exception_handlers={
             InvalidTurn: openai_error(400, "invalid_request_error"),

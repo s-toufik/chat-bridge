@@ -6,7 +6,7 @@ from pycraftcore.logger.port import Logger
 from pycraftcore.web.actuator import Actuator
 
 from bootstrap.di.chat_di import ChatDI
-from chat.application.use_case.list_chat_models import ListChatModels
+from chat.application.use_case.list_agents import ListAgents
 from chat.application.use_case.stream_reply import StreamReply
 from src import (
     APPLICATION_AUTHORS_EMAIL,
@@ -32,14 +32,12 @@ class ChatContainer(ChatDI):
         return self._server
 
     @cached_property
-    def list_chat_models(self) -> ListChatModels:
-        return ListChatModels(self._agent_directory, self._model_menu)
+    def list_agents(self) -> ListAgents:
+        return ListAgents(self._agent_directory)
 
     @cached_property
     def stream_reply(self) -> StreamReply:
-        return StreamReply(
-            self._agent_directory, self._agent_gateway, self._server_parameters.default_model
-        )
+        return StreamReply(self._agent_directory, self._agent_gateway)
 
     @cached_property
     def actuator(self) -> Actuator:
