@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 
 from chat.domain.exception.invalid_turn import InvalidTurn
+from chat.domain.model.thinking import Thinking
 
 
 @dataclass(frozen=True, slots=True)
 class ModelChoice:
     agent: str
     model: str | None = None
+    thinking: Thinking | None = None
 
     def __post_init__(self) -> None:
         if not self.agent.strip():

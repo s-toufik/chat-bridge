@@ -55,6 +55,8 @@ def _payload(turn: ChatTurn) -> dict[str, Any]:
     }
     if turn.choice.model is not None:
         payload["model_name"] = turn.choice.model
+    if turn.choice.thinking is not None:
+        payload["thinking"] = turn.choice.thinking.value
     return payload
 
 
