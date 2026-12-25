@@ -14,6 +14,7 @@ from chat.domain.model.agent_event import AgentEvent
 from chat.domain.model.bearer_token import BearerToken
 from chat.domain.model.chat_turn import ChatTurn
 from chat.domain.model.model_choice import ModelChoice
+from chat.domain.model.thinking import Thinking
 from tests.support.fakes import SUPERVISOR, ScriptedGateway, StaticDirectory
 
 AUTH = {"Authorization": "Bearer abc", "X-OpenWebUI-Chat-Id": "chat-1"}
@@ -88,6 +89,28 @@ def test_a_picked_model_reaches_the_agent() -> None:
 
     _, turn, _ = gateway.calls[0]
     assert turn.choice == ModelChoice("supervisor", LIGHTNING)
+
+
+def test_a_picked_thinking_level_reaches_the_agent() -> None:
+    gateway = ScriptedGateway(AgentEvent.final("Fine"), AgentEvent.complete())
+
+    client(gateway).post(
+        "/v1/chat/completions", json=ask(False, agent_thinking="high"), headers=AUTH
+    )
+
+    _, turn, _ = gateway.calls[0]
+    assert turn.choice == ModelChoice("supervisor", None, Thinking.HIGH)
+
+
+def test_an_unknown_thinking_level_is_refused() -> None:
+    gateway = ScriptedGateway(AgentEvent.complete())
+
+    response = client(gateway).post(
+        "/v1/chat/completions", json=ask(False, agent_thinking="max"), headers=AUTH
+    )
+
+    assert response.status_code == 422
+    assert gateway.calls == []
 
 
 def test_streams_thinking_then_the_answer_in_openai_chunks() -> None:
