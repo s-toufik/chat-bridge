@@ -17,7 +17,8 @@ An OpenAI-compatible chat API in front of the homelab's agents, so Open WebUI ca
             ◄── chunks: reasoning_content (status, plan step, tool, peer agent) then content (the answer)
 ```
 
-- **Models are agents.** `GET /v1/models` lists every configured agent whose card answers, with the card's description. Each turn uses the agent's default model, read from its card.
+- **Models are agents.** `GET /v1/models` lists every configured agent whose card answers, with the card's description.
+- **You pick the model and the thinking.** `agent_model` and `agent_thinking` in the request (Open WebUI's Model and Thinking menus) go to the agent with the turn; left out, the agent uses its defaults.
 - **You stay you.** The bridge checks no token itself: it forwards `Authorization` as it came, and each agent checks the audience `homelab-api` and its role `agent:<name>`.
 - **The agent keeps the conversation.** Open WebUI's chat id becomes the agent's conversation id, and only the latest user message is sent; a plan waiting for approval is answered in the chat.
 
@@ -56,13 +57,13 @@ Requirements: Python 3.14, [uv](https://docs.astral.sh/uv/) and a reachable agen
 | Route | Does |
 |---|---|
 | `GET /v1/models` | the agents as OpenAI models: `id` is the agent's name |
-| `POST /v1/chat/completions` | one turn: `model`, `messages`, `stream`; needs `Authorization: Bearer <token>`; reads `X-OpenWebUI-Chat-Id` as the conversation, or starts a new one |
+| `POST /v1/chat/completions` | one turn: `model` (the agent), `messages`, `stream`, and optionally `agent_model` (a model the LLM gateway serves) and `agent_thinking` (`none`, `low`, `medium` or `high`); needs `Authorization: Bearer <token>`; reads `X-OpenWebUI-Chat-Id` as the conversation, or starts a new one |
 | `GET /actuator/health`, `GET /actuator/info` | health, name and version |
 
 ```bash
 curl -N http://127.0.0.1:8006/v1/chat/completions \
   -H "Authorization: Bearer <token>" -H "X-OpenWebUI-Chat-Id: <chat-id>" -H "Content-Type: application/json" \
-  -d '{"model": "supervisor", "stream": true, "messages": [{"role": "user", "content": "How are the pods?"}]}'
+  -d '{"model": "supervisor", "agent_model": "groq/gpt-oss-20b", "agent_thinking": "low", "stream": true, "messages": [{"role": "user", "content": "How are the pods?"}]}'
 ```
 
 ### Configure
@@ -79,7 +80,7 @@ curl -N http://127.0.0.1:8006/v1/chat/completions \
 ### What to expect
 
 - **Thinking, then the answer.** Status lines, the current plan step, each tool call and each peer agent arrive as `reasoning_content`, which Open WebUI folds into "Thinking". The answer streams as `content`.
-- **Errors in OpenAI's shape**, `{"error": {"message", "type", "code"}}`: no token `401`, an agent that refuses you keeps its `401` or `403`, an unknown model `404`, no user message `400`, an agent that is down or full `502`. An error during the answer ends it with "**The agent stopped**" and its reason.
+- **Errors in OpenAI's shape**, `{"error": {"message", "type", "code"}}`: no token `401`, an agent that refuses you keeps its `401` or `403`, an unknown model `404`, no user message `400`, an unknown thinking level `422`, an agent that is down or full `502`. An error during the answer ends it with "**The agent stopped**" and its reason.
 - **A missing agent** is left out of `/v1/models` and logged as a warning.
 
 ## Working on chat-bridge
