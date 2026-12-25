@@ -9,6 +9,7 @@ class ChatTurn:
     choice: ModelChoice
     message: str
     conversation_id: str
+    auto_approve: bool = False
 
     def __post_init__(self) -> None:
         if not self.message.strip():

@@ -4,6 +4,8 @@ from typing import Any
 from chat.domain.model.agent_event import AgentEvent, AgentEventKind
 from chat.domain.model.progress import PlanStep, Progress, ProgressKind
 
+ANSWERED_BY: str = "answered_by"
+
 
 def event_of(name: str, data: str) -> AgentEvent | None:
     try:
@@ -25,8 +27,17 @@ def event_of(name: str, data: str) -> AgentEvent | None:
             return AgentEvent.complete()
         case AgentEventKind.ERROR:
             return AgentEvent.error(content or str(fields.get("error") or ""))
+        case AgentEventKind.FINAL:
+            return AgentEvent.final(content, _answered_by(fields.get("metadata")))
         case _:
             return AgentEvent(kind, content)
+
+
+def _answered_by(metadata: Any) -> tuple[str, ...]:
+    raw = metadata.get(ANSWERED_BY) if isinstance(metadata, dict) else None
+    if not isinstance(raw, str):
+        return ()
+    return tuple(model.strip() for model in raw.split(",") if model.strip())
 
 
 def _progress(content: str) -> Progress | None:

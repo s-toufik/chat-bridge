@@ -102,6 +102,17 @@ def test_a_picked_thinking_level_reaches_the_agent() -> None:
     assert turn.choice == ModelChoice("supervisor", None, Thinking.HIGH)
 
 
+def test_auto_approve_reaches_the_agent() -> None:
+    gateway = ScriptedGateway(AgentEvent.final("Fine"), AgentEvent.complete())
+
+    client(gateway).post(
+        "/v1/chat/completions", json=ask(False, agent_auto_approve=True), headers=AUTH
+    )
+
+    _, turn, _ = gateway.calls[0]
+    assert turn.auto_approve is True
+
+
 def test_an_unknown_thinking_level_is_refused() -> None:
     gateway = ScriptedGateway(AgentEvent.complete())
 
@@ -166,3 +177,29 @@ def test_errors_use_the_openai_shape() -> None:
 
 def test_health_is_open() -> None:
     assert client(ScriptedGateway()).get("/actuator/health").status_code == 200
+
+
+def test_the_last_chunk_names_the_models_that_answered() -> None:
+    gateway = ScriptedGateway(
+        AgentEvent.final("Fine", ("groq/gpt-oss-20b", LIGHTNING)), AgentEvent.complete()
+    )
+
+    with client(gateway).stream("POST", "/v1/chat/completions", json=ask(True), headers=AUTH) as r:
+        chunks = [json.loads(line[6:]) for line in r.iter_lines() if line.startswith("data: {")]
+
+    assert [chunk.get("agent_answered_by") for chunk in chunks] == [
+        None,
+        None,
+        ["groq/gpt-oss-20b", LIGHTNING],
+    ]
+    assert chunks[-1]["choices"][0]["finish_reason"] == "stop"
+
+
+def test_a_whole_answer_names_the_models_that_answered() -> None:
+    gateway = ScriptedGateway(
+        AgentEvent.final("Fine", ("groq/gpt-oss-20b",)), AgentEvent.complete()
+    )
+
+    body = client(gateway).post("/v1/chat/completions", json=ask(False), headers=AUTH).json()
+
+    assert body["agent_answered_by"] == ["groq/gpt-oss-20b"]

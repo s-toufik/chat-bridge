@@ -35,6 +35,7 @@ class ChatCompletionRequestSchema(BaseModel):
     model: str
     agent_model: str | None = None
     agent_thinking: Thinking | None = None
+    agent_auto_approve: bool = False
     messages: list[MessageSchema]
     stream: bool = False
 
@@ -46,4 +47,5 @@ class ChatCompletionRequestSchema(BaseModel):
             ModelChoice(self.model, self.agent_model, self.agent_thinking),
             last.text() if last else "",
             conversation_id,
+            self.agent_auto_approve,
         )
