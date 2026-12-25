@@ -11,11 +11,12 @@ from chat.domain.model.agent_event import AgentEvent, AgentEventKind
 from chat.domain.model.bearer_token import BearerToken
 from chat.domain.model.chat_turn import ChatTurn
 from chat.domain.model.model_choice import ModelChoice
+from chat.domain.model.thinking import Thinking
 from tests.support.fakes import SUPERVISOR
 
 URLS = AgentUrls.of("http://agent-{name}/api/agents/{name}", "supervisor")
 MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
-TURN = ChatTurn(ModelChoice("supervisor", MODEL), "how are the pods?", "chat-1")
+TURN = ChatTurn(ModelChoice("supervisor", MODEL, Thinking.LOW), "how are the pods?", "chat-1")
 TOKEN = BearerToken("abc")
 
 
@@ -63,6 +64,7 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
     assert json.loads(request.content) == {
         "message": "how are the pods?",
         "model_name": MODEL,
+        "thinking": "low",
         "request_id": "chat-1",
         "auto_approve": False,
     }
@@ -103,3 +105,4 @@ async def test_a_turn_without_a_chosen_model_lets_the_agent_use_its_default() ->
     [_ async for _ in await gateway(handler).open(SUPERVISOR, turn, TOKEN)]
 
     assert "model_name" not in json.loads(seen[0].content)
+    assert "thinking" not in json.loads(seen[0].content)

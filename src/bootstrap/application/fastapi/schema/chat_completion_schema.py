@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict
 
 from chat.domain.model.chat_turn import ChatTurn
 from chat.domain.model.model_choice import ModelChoice
+from chat.domain.model.thinking import Thinking
 
 USER_ROLE: str = "user"
 TEXT_PART: str = "text"
@@ -33,6 +34,7 @@ class ChatCompletionRequestSchema(BaseModel):
 
     model: str
     agent_model: str | None = None
+    agent_thinking: Thinking | None = None
     messages: list[MessageSchema]
     stream: bool = False
 
@@ -41,5 +43,7 @@ class ChatCompletionRequestSchema(BaseModel):
             (message for message in reversed(self.messages) if message.role == USER_ROLE), None
         )
         return ChatTurn(
-            ModelChoice(self.model, self.agent_model), last.text() if last else "", conversation_id
+            ModelChoice(self.model, self.agent_model, self.agent_thinking),
+            last.text() if last else "",
+            conversation_id,
         )
