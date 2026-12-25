@@ -51,7 +51,7 @@ def _payload(turn: ChatTurn) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "message": turn.message,
         "request_id": turn.conversation_id,
-        "auto_approve": False,
+        "auto_approve": turn.auto_approve,
     }
     if turn.choice.model is not None:
         payload["model_name"] = turn.choice.model

@@ -18,6 +18,7 @@ class AgentEvent:
     kind: AgentEventKind
     text: str = ""
     progress: Progress | None = None
+    answered_by: tuple[str, ...] = ()
 
     @classmethod
     def status(cls, text: str) -> AgentEvent:
@@ -32,8 +33,8 @@ class AgentEvent:
         return cls(AgentEventKind.TOKEN, text)
 
     @classmethod
-    def final(cls, text: str) -> AgentEvent:
-        return cls(AgentEventKind.FINAL, text)
+    def final(cls, text: str, answered_by: tuple[str, ...] = ()) -> AgentEvent:
+        return cls(AgentEventKind.FINAL, text, answered_by=answered_by)
 
     @classmethod
     def error(cls, text: str) -> AgentEvent:

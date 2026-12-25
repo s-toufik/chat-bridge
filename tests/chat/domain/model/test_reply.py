@@ -50,3 +50,9 @@ def test_complete_ends_the_reply() -> None:
 
     assert reply.take(AgentEvent.complete()) == ()
     assert reply.ended
+
+
+def test_a_final_names_the_models_that_answered_after_its_text() -> None:
+    parts = Reply().take(AgentEvent.final("All good", ("groq/gpt-oss-20b",)))
+
+    assert parts == (ReplyPart.said("All good"), ReplyPart.answered_by(("groq/gpt-oss-20b",)))

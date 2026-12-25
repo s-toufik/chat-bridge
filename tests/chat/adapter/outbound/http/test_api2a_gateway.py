@@ -37,7 +37,13 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
         + frame("progress", progress)
         + frame("token", "All ")
         + "event: final\ndata: "
-        + json.dumps({"session_id": "chat-1", "content": "All fine", "metadata": {}})
+        + json.dumps(
+            {
+                "session_id": "chat-1",
+                "content": "All fine",
+                "metadata": {"answered_by": "groq/gpt-oss-20b, nvidia/lightning"},
+            }
+        )
         + "\n\n"
         + frame("mystery", "x")
         + frame("complete", "")
@@ -57,7 +63,7 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
         AgentEventKind.COMPLETE,
     ]
     assert events[1].progress is not None and events[1].progress.line() == "kube_pods answered"
-    assert events[3] == AgentEvent.final("All fine")
+    assert events[3] == AgentEvent.final("All fine", ("groq/gpt-oss-20b", "nvidia/lightning"))
     request = seen[0]
     assert str(request.url) == "http://agent-supervisor/api/agents/supervisor/v1/api2a"
     assert request.headers["authorization"] == "Bearer abc"
@@ -68,6 +74,19 @@ async def test_posts_the_turn_with_the_token_and_decodes_the_stream() -> None:
         "request_id": "chat-1",
         "auto_approve": False,
     }
+
+
+async def test_an_auto_approved_turn_asks_the_agent_to_run_its_plan_at_once() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, text=frame("complete", ""))
+
+    turn = ChatTurn(ModelChoice("supervisor"), "restart the pod", "chat-1", auto_approve=True)
+    [event async for event in await gateway(handler).open(SUPERVISOR, turn, TOKEN)]
+
+    assert json.loads(seen[0].content)["auto_approve"] is True
 
 
 @pytest.mark.parametrize("status", [401, 403])
