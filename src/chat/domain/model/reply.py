@@ -24,7 +24,7 @@ class Reply:
             case AgentEventKind.TOKEN:
                 return self._say(event.text)
             case AgentEventKind.FINAL:
-                return self._say(self._rest_of(event.text))
+                return self._say(self._rest_of(event.text)) + self._answered_by(event.answered_by)
             case AgentEventKind.ERROR:
                 self._ended = True
                 return (ReplyPart.said(self._stopped(event.text)),)
@@ -44,6 +44,10 @@ class Reply:
             return ()
         self._said += text
         return (ReplyPart.said(text),)
+
+    @staticmethod
+    def _answered_by(models: tuple[str, ...]) -> tuple[ReplyPart, ...]:
+        return (ReplyPart.answered_by(models),) if models else ()
 
     def _rest_of(self, final: str) -> str:
         if not self._said:
