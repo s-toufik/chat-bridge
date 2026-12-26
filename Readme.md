@@ -14,11 +14,14 @@ An OpenAI-compatible chat API in front of the homelab's agents, so Open WebUI ca
             model = <agent>                 last user message,      SSE: status · progress · token · final
             Authorization: Bearer <you>     same Bearer, chat id    (unchanged agent runtime)
             X-OpenWebUI-Chat-Id: <chat>
-            ◄── chunks: reasoning_content (status, plan step, tool, peer agent) then content (the answer)
+            ◄── chunks: reasoning_content (status, plan step, tool, peer agent) then content (the answer),
+                the last one with agent_answered_by: the models that answered
 ```
 
 - **Models are agents.** `GET /v1/models` lists every configured agent whose card answers, with the card's description.
 - **You pick the model and the thinking.** `agent_model` and `agent_thinking` in the request (Open WebUI's Model and Thinking menus) go to the agent with the turn; left out, the agent uses its defaults.
+- **You can let a plan run.** `agent_auto_approve: true` (Open WebUI's Auto-approve toggle) runs a plan as soon as it is written instead of waiting for your yes.
+- **You see who answered.** The last chunk of a streamed answer, and a whole answer, carry `agent_answered_by`: the models that answered, from the agent's `final` event. Open WebUI's Answered by filter shows them as the message's status.
 - **You stay you.** The bridge checks no token itself: it forwards `Authorization` as it came, and each agent checks the audience `homelab-api` and its role `agent:<name>`.
 - **The agent keeps the conversation.** Open WebUI's chat id becomes the agent's conversation id, and only the latest user message is sent; a plan waiting for approval is answered in the chat.
 
@@ -57,7 +60,7 @@ Requirements: Python 3.14, [uv](https://docs.astral.sh/uv/) and a reachable agen
 | Route | Does |
 |---|---|
 | `GET /v1/models` | the agents as OpenAI models: `id` is the agent's name |
-| `POST /v1/chat/completions` | one turn: `model` (the agent), `messages`, `stream`, and optionally `agent_model` (a model the LLM gateway serves) and `agent_thinking` (`none`, `low`, `medium` or `high`); needs `Authorization: Bearer <token>`; reads `X-OpenWebUI-Chat-Id` as the conversation, or starts a new one |
+| `POST /v1/chat/completions` | one turn: `model` (the agent), `messages`, `stream`, and optionally `agent_model` (a model the LLM gateway serves), `agent_thinking` (`none`, `low`, `medium` or `high`) and `agent_auto_approve` (`true` or `false`, default `false`); needs `Authorization: Bearer <token>`; reads `X-OpenWebUI-Chat-Id` as the conversation, or starts a new one |
 | `GET /actuator/health`, `GET /actuator/info` | health, name and version |
 
 ```bash
@@ -96,7 +99,7 @@ curl -N http://127.0.0.1:8006/v1/chat/completions \
                  adapter      AgentCardDirectory (cards, cached) · Api2aGateway (SSE) · AgentUrls
 ```
 
-`Reply` turns the agent's events into reply parts: notes become thinking once each, tokens are said, the final answer adds only what the tokens did not say, and an error or `complete` ends it. The import-linter contracts in `.importlinter` keep the domain free of frameworks, run by `make imports`, `make check`, pre-commit and CI.
+`Reply` turns the agent's events into reply parts: notes become thinking once each, tokens are said, the final answer adds only what the tokens did not say and the models that answered, and an error or `complete` ends it. The completion presenter puts those models on the last chunk, so they reach the client once. The import-linter contracts in `.importlinter` keep the domain free of frameworks, run by `make imports`, `make check`, pre-commit and CI.
 
 ### Layout
 
